@@ -1,7 +1,7 @@
 """Тестовые данные"""
 
 BASE_URL = "https://qa-desk.stand.praktikum-services.ru/"
-PROFILE_URL = "https://qa-desk.stand.praktikum-services.ru/profile"
+PROFILE_ENDPOINT = "profile"
 
 # Тестовые данные пользователя
 EXISTING_USER_EMAIL = "nilov26@test.ru"
