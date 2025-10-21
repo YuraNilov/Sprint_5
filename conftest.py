@@ -1,5 +1,6 @@
 import pytest
 from selenium import webdriver
+from selenium.webdriver.support.ui import WebDriverWait
 
 
 @pytest.fixture
@@ -13,5 +14,4 @@ def driver():
 @pytest.fixture
 def wait(driver):
     """Фикстура для явных ожиданий"""
-    from selenium.webdriver.support.ui import WebDriverWait
     return WebDriverWait(driver, timeout=10)
