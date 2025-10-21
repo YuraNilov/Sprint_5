@@ -1,14 +1,16 @@
+from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
-from locators import LoginModalLocators, CreateAdPageLocators, MainPageLocators, AuthModalLocators
-from data import BASE_URL, EXISTING_USER_EMAIL, EXISTING_USER_PASSWORD, AD_DESCRIPTION, AD_PRICE
-from helpers import generate_random_ad_title, get_all_ad_titles_from_last_page
+from locators import (LoginModalLocators, CreateAdPageLocators, ProfilePageLocators, MainPageLocators, AuthModalLocators)
+from data import BASE_URL, PROFILE_ENDPOINT, EXISTING_USER_EMAIL, EXISTING_USER_PASSWORD, AD_DESCRIPTION, AD_PRICE
+from helpers import generate_random_ad_title
 
 
 class TestCreateAdvertisement:
     """Тесты функциональности создания объявлений"""
 
-    def test_create_ad_unauthenticated_user(self, driver, wait):
+    def test_create_ad_unauthenticated_user(self, driver):
         """Тест создания объявления неавторизованным пользователем"""
+        wait = WebDriverWait(driver, 10)
         driver.get(BASE_URL)
         
         # Пытаемся создать объявление без авторизации
@@ -16,10 +18,12 @@ class TestCreateAdvertisement:
         
         # Проверяем, что открылось модальное окно авторизации
         email_input = wait.until(EC.visibility_of_element_located(AuthModalLocators.EMAIL_INPUT))
+        
         assert email_input.is_displayed(), "Модальное окно авторизации не отображается"
 
-    def test_create_ad_authenticated_user(self, driver, wait):
+    def test_create_ad_authenticated_user(self, driver):
         """Тест создания объявления авторизованным пользователем"""
+        wait = WebDriverWait(driver, 10)
         driver.get(BASE_URL)
         
         # Логинимся
@@ -56,7 +60,45 @@ class TestCreateAdvertisement:
         # Ждём завершения публикации
         wait.until(EC.visibility_of_element_located(MainPageLocators.USER_AVATAR))
         
-        # Ищем объявление на последней странице профиля
-        ad_titles_text = get_all_ad_titles_from_last_page(driver, wait)
+        # Переходим в профиль
+        driver.get(BASE_URL + PROFILE_ENDPOINT)
+        wait.until(EC.presence_of_element_located(ProfilePageLocators.AD_CARDS))
+        
+        # Переходим на последнюю страницу профиля
+        previous_titles = []
+        
+        while True:
+            # Получаем текущие названия
+            current_titles = driver.find_elements(*ProfilePageLocators.AD_TITLE)
+            current_titles_text = [title.text for title in current_titles]
+            
+            # Проверяем, можно ли перейти дальше
+            next_buttons = driver.find_elements(*ProfilePageLocators.NEXT_PAGE_BUTTON)
+            
+            # Если кнопки нет или она disabled - последняя страница
+            if not next_buttons or 'disabled' in next_buttons[0].get_attribute('class'):
+                ad_titles_text = current_titles_text
+                break
+            
+            # Если контент не меняется - последняя страница
+            if current_titles_text == previous_titles:
+                ad_titles_text = current_titles_text
+                break
+            
+            # Сохраняем текущие названия для сравнения
+            previous_titles = current_titles_text
+            
+            # Кликаем на кнопку "вперёд"
+            try:
+                current_button = next_buttons[0]
+                current_button.click()
+                
+                # Ждём обновления контента
+                wait.until(EC.staleness_of(current_titles[0] if current_titles else current_button))
+                wait.until(EC.presence_of_element_located(ProfilePageLocators.AD_CARDS))
+                
+            except Exception:
+                ad_titles_text = current_titles_text
+                break
         
         assert ad_title in ad_titles_text, f"Объявление с названием '{ad_title}' не найдено в профиле. Найдены: {ad_titles_text}"
